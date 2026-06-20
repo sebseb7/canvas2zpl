@@ -23,7 +23,7 @@ const labels =
 
 for (const { name, price, slug } of labels) {
   const barcode = articleName && customPrice ? ean : eanForIndex(SAMPLE_LABELS.findIndex((s) => s.slug === slug));
-  const canvas = buildShelfLabel(name, barcode, price);
+  const canvas = await buildShelfLabel(name, barcode, price);
   const result = await writeLabelOutputs(canvas, `shelf-57x32-${slug}`);
 
   console.log(`Article: ${name}`);

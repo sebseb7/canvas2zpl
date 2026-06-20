@@ -15,7 +15,8 @@
     "test:integration": "node --test test/integration/*.test.js",
     "example:price": "node examples/price-label-30x15.js",
     "example:shelf": "node examples/shelf-label-57x32.js",
-    "example:shelf-overview": "node examples/generate-shelf-overview.js"
+    "example:shelf-overview": "node examples/generate-shelf-overview.js",
+    "example:shelf-overview-90": "node examples/generate-shelf-overview-90.js"
   },
   "keywords": [
     "zpl",

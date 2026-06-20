@@ -1,3 +1,6 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadImage } from "canvas";
 import { mmToDots } from "./dpi.js";
 import { registerOutfit, OUTFIT_FAMILY } from "./font.js";
 import {
@@ -13,8 +16,47 @@ import {
 import { drawMultilineText } from "./draw-multiline-text.js";
 import { createLabelCanvas } from "./output.js";
 
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const LOGO_PATH = join(__dirname, "..", "logo.png");
+
+/** @type {Promise<import('canvas').Image> | null} */
+let logoPromise = null;
+
+function getLogo() {
+  if (!logoPromise) logoPromise = loadImage(LOGO_PATH);
+  return logoPromise;
+}
+
+/**
+ * @param {import('canvas').CanvasRenderingContext2D} ctx
+ * @param {import('canvas').Image} image
+ * @param {{
+ *   x: number,
+ *   y: number,
+ *   width: number,
+ *   height: number,
+ *   padding?: number,
+ *   align?: "center" | "top-right",
+ * }} rect
+ */
+function drawFittedImage(ctx, image, { x, y, width, height, padding = 4, align = "center" }) {
+  const innerW = width - padding * 2;
+  const innerH = height - padding * 2;
+  const scale = Math.min(innerW / image.width, innerH / image.height);
+  const drawW = Math.round(image.width * scale);
+  const drawH = Math.round(image.height * scale);
+  const drawX =
+    align === "top-right"
+      ? x + width - padding - drawW
+      : x + padding + Math.round((innerW - drawW) / 2);
+  const drawY =
+    align === "top-right" ? y + padding : y + padding + Math.round((innerH - drawH) / 2);
+  ctx.drawImage(image, drawX, drawY, drawW, drawH);
+}
+
 const LABEL_WIDTH_MM = 57.15;
 const LABEL_HEIGHT_MM = 31.75;
+const TEXT_WIDTH_RATIO = 2 / 3;
 const PRICE_COLUMN_RATIO = 0.44;
 const COLUMN_GAP = 4;
 const BOTTOM_INSET = 5;
@@ -29,8 +71,9 @@ const NAME_MAX_FONT_SIZE = 104;
  * @param {number | string} amount
  * @returns {import('canvas').Canvas}
  */
-export function buildShelfLabel(name, barcode, amount) {
+export async function buildShelfLabel(name, barcode, amount) {
   registerOutfit();
+  const logo = await getLogo();
 
   const width = mmToDots(LABEL_WIDTH_MM);
   const height = mmToDots(LABEL_HEIGHT_MM);
@@ -54,6 +97,9 @@ export function buildShelfLabel(name, barcode, amount) {
   const barcodeTop = innerBottom - barcodeBlockHeight;
   const barcodeWidth = ean13WidthDots(moduleWidth);
   const nameAreaHeight = barcodeTop;
+  const textColumnWidth = Math.round(width * TEXT_WIDTH_RATIO);
+  const logoAreaX = textColumnWidth;
+  const logoAreaWidth = width - textColumnWidth;
 
   drawMultilineText(ctx, name, {
     font: `"${OUTFIT_FAMILY}"`,
@@ -61,13 +107,22 @@ export function buildShelfLabel(name, barcode, amount) {
     rect: {
       x: 10,
       y: 10,
-      width: width - 20,
+      width: textColumnWidth - 20,
       height: nameAreaHeight - 40,
     },
     lineHeight: 1.1,
     minFontSize: NAME_MIN_FONT_SIZE,
     maxFontSize: NAME_MAX_FONT_SIZE,
     fillStyle: "#000000",
+  });
+
+  drawFittedImage(ctx, logo, {
+    x: logoAreaX,
+    y: 0,
+    width: logoAreaWidth,
+    height: nameAreaHeight,
+    padding: 6,
+    align: "top-right",
   });
 
   drawEan13(ctx, barcode, {
